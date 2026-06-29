@@ -6,75 +6,117 @@ import {
   CircularProgress,
   Divider,
   Pagination,
+  Paper,
   Stack,
   Typography,
 } from "@mui/material";
 import NotificationsIcon from "@mui/icons-material/Notifications";
+import PriorityHighIcon from "@mui/icons-material/PriorityHigh";
 
 import { NotificationCard } from "../components/NotificationCard";
 import { NotificationFilter } from "../components/NotificationFilter";
 import { useNotifications } from "../hooks/useNotifications";
 
 export function NotificationsPage() {
-  const [filter, setFilter] = useState();
-  const [page, setPage] = useState("1");
+  const [filter, setFilter] = useState("All");
+  const [page, setPage] = useState(1);
 
-  const { notifications, totalPages, loading, error } = useNotifications();
+  const { notifications, priorityInbox, totalPages, loading, error, markAsRead, markAsUnread } = useNotifications({ page, filter, pageSize: 6, topN: 4 });
 
-  const unreadCount = 2;
+  const unreadCount = notifications.filter((item) => !item.is_read).length;
 
   const handleFilterChange = (newFilter) => {
-
+    setFilter(newFilter);
+    setPage(1);
   };
 
   const handlePageChange = (_, newPage) => {
-
+    setPage(newPage);
   };
 
   return (
-    <Box sx={{ maxWidth: 720, mx: "auto", px: 2, py: 4 }}>
-      <Stack direction="row" alignItems="center" spacing={1.5} mb={3}>
+    <Box sx={{ maxWidth: 860, mx: "auto", px: 2, py: 4 }}>
+      <Stack direction="row" alignItems="center" spacing={1.5} mb={2}>
         <Badge badgeContent={unreadCount} color="primary" max={99}>
           <NotificationsIcon sx={{ fontSize: 28 }} />
         </Badge>
         <Typography variant="h5" fontWeight={700}>
-          Notifications
+          Notification Inbox
         </Typography>
       </Stack>
 
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        Priority-aware notifications sourced from the provided Notification API.
+      </Typography>
+
       <Divider sx={{ mb: 3 }} />
 
-      <Box sx={{ marginBottom: 3 }}>
+      <Box sx={{ mb: 3 }}>
         <NotificationFilter value={filter} onChange={handleFilterChange} />
       </Box>
 
-      {true && (
+      {loading && (
         <Box display="flex" justifyContent="center" py={6}>
           <CircularProgress />
         </Box>
       )}
 
-      {!loading && error && (
-        <Alert severity="error">Failed to load notifications: {error}</Alert>
-      )}
+      {!loading && error && <Alert severity="warning">{error}</Alert>}
 
-      {loading && !error && notifications.length == "0" && (
-        <Alert severity="info">Something message</Alert>
-      )}
+      {!loading && !error && (
+        <Stack spacing={2.5}>
+          <Paper variant="outlined" sx={{ p: 2, borderColor: "primary.light", bgcolor: "primary.50" }}>
+            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.25 }}>
+              <PriorityHighIcon color="primary" />
+              <Typography variant="subtitle1" fontWeight={700}>
+                Priority Inbox
+              </Typography>
+            </Stack>
+            {priorityInbox.length > 0 ? (
+              <Stack spacing={1.2}>
+                {priorityInbox.map((notification) => (
+                  <NotificationCard
+                    key={notification.id}
+                    notification={notification}
+                    onMarkRead={markAsRead}
+                    onMarkUnread={markAsUnread}
+                  />
+                ))}
+              </Stack>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No unread notifications were ranked for the priority inbox.
+              </Typography>
+            )}
+          </Paper>
 
-      {loading && !error && notifications.length > 0 && (
-        <Stack spacing={1.5}>
-          {notifications.map((n) => (
-            <></>
-          ))}
+          <Box>
+            <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1.25 }}>
+              All Notifications
+            </Typography>
+            {notifications.length > 0 ? (
+              <Stack spacing={1.5}>
+                {notifications.map((notification) => (
+                  <NotificationCard
+                    key={notification.id}
+                    notification={notification}
+                    onMarkRead={markAsRead}
+                    onMarkUnread={markAsUnread}
+                  />
+                ))}
+              </Stack>
+            ) : (
+              <Alert severity="info">No notifications match this filter yet.</Alert>
+            )}
+          </Box>
         </Stack>
       )}
 
-      {!loading && (
+      {!loading && totalPages > 1 && (
         <Box display="flex" justifyContent="center" mt={4}>
           <Pagination
             count={totalPages}
-            page={page}
+            page={page - 1}
             onChange={handlePageChange}
             color="primary"
             shape="rounded"
